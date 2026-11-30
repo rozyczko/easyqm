@@ -197,8 +197,9 @@ class DensityOfStates:
 
 def band_edges(levels: Levels, filled: Optional[list[int]]) -> Optional[tuple[BandEdge, BandEdge]]:
     """The highest filled and the lowest empty level over every channel and k-point; None when
-    a band is partly filled, an empty band is missing or the two overlap (a metal)."""
-    if filled is None or len(filled) != len(levels):
+    a band is partly filled, an empty band is missing or the two overlap (a metal), and when
+    the spin channels have different k-points (a table cut short)."""
+    if filled is None or len(filled) != len(levels) or len({len(channel) for channel in levels}) > 1:
         return None
     valence = conduction = None
     for channel, count in zip(levels, filled):

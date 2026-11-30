@@ -18,6 +18,7 @@ from pathlib import Path
 from PySide6.QtCore import Property
 from PySide6.QtCore import QObject
 from PySide6.QtCore import QStandardPaths
+from PySide6.QtCore import QTimer
 from PySide6.QtCore import Signal
 from PySide6.QtCore import Slot
 
@@ -32,6 +33,8 @@ from .logic.speech import vocabulary_prompt
 from .logic.speech import whisper_audio
 
 MIN_SECONDS = 0.3  # a shorter recording is a click, not speech
+# A longer one is a hold whose end was missed (the release went to another window): dropped.
+MAX_SECONDS = 60
 _FORMATS = {'UInt8': 'uint8', 'Int16': 'int16', 'Int32': 'int32', 'Float': 'float'}  # QAudioFormat's names
 _BYTES = {'uint8': 1, 'int16': 2, 'int32': 4, 'float': 4}
 
@@ -70,6 +73,8 @@ class Voice(QObject):
         self._generation = 0  # raised by cancel: a recognition still running is then dropped
         self._bridge = _Bridge(self)
         self._bridge.done.connect(self._on_done)
+        self._limit = QTimer(self, singleShot=True, interval=MAX_SECONDS * 1000)
+        self._limit.timeout.connect(self._too_long)
 
     # State for the panel
 
@@ -142,6 +147,7 @@ class Voice(QObject):
         self._format = (audio_format.sampleRate(), audio_format.channelCount(), sample_format)
         self._audio.clear()
         self._listening, self._message = True, ''
+        self._limit.start()
         self.stateChanged.emit()
 
     @Slot()
@@ -189,7 +195,13 @@ class Voice(QObject):
         if self._input is not None:
             self._audio += self._input.readAll().data()
 
+    def _too_long(self) -> None:
+        if self._listening:
+            self.cancel()
+            self._set_message(f'Recording stopped after {MAX_SECONDS} s and dropped. Hold only while you speak.')
+
     def _close_source(self) -> None:
+        self._limit.stop()
         if self._source is not None:
             self._source.stop()
             self._source.deleteLater()
@@ -210,8 +222,9 @@ class Voice(QObject):
     # Reading aloud
 
     def speak(self, text: str) -> None:
-        """Read an answer aloud, as plain sentences, when the settings say so."""
-        spoken = speech_text(text) if self._settings.readAloud else None
+        """Read an answer aloud, as plain sentences, when the settings say so; never while the
+        microphone records, which would hear the answer and transcribe it as a question."""
+        spoken = speech_text(text) if self._settings.readAloud and not self._listening else None
         if not spoken:
             return
         if self._speaker is None:

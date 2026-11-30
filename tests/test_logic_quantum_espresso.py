@@ -528,6 +528,16 @@ def test_reads_bands_and_dos_together_with_spin():
     assert sum(results.density_of_states.curve(energies, 0.1)) * 0.01 == pytest.approx(2 * 24, rel=1e-4)
 
 
+def test_a_band_structure_cut_short_in_spin_down_is_left_out():
+    kpoints = _si_path()
+    up = [_model_levels(k) for k in kpoints]
+    down = [[level + 0.1 for level in levels] for levels in up[:-3]]  # stopped while printing
+    band_run = pw_run(kpoints, [up, down], electrons='32.00 (up:  16.00, down:  16.00)')
+    results = QuantumEspressoAdapter().parse(SI_SPIN_SCF.read_text(encoding='utf-8') + band_run)
+    assert results.band_structure is None
+    assert results.final_energy is not None  # the ground state is kept
+
+
 def test_a_partly_filled_band_along_the_path_is_a_metal():
     kpoints = _si_path()
     band_run = pw_run(kpoints, [[_model_levels(k) for k in kpoints]], electrons='31.00')

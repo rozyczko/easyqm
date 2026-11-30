@@ -66,12 +66,13 @@ def test_space_group_of_rock_salt_and_its_supercell(nacl_cif):
     sample = Sample()
     sample.load(nacl_cif)
 
-    assert symmetry.space_group(sample.atoms, sample.cell) == symmetry.SpaceGroup('Fm-3m', 225)
+    assert symmetry.space_group(sample.atoms, sample.cell) == symmetry.SpaceGroup('Fm-3m', 225, primitive_cells=4)
     assert sample.space_group().text == 'Fm-3m (225)'
     assert sample.space_group_warning(sample.space_group()) == ''
 
     sample.make_supercell(2, 1, 1)  # a tetragonal block of a cubic crystal: still Fm-3m
     assert sample.space_group().number == 225 and sample.cell.space_group == ''
+    assert sample.space_group().primitive_cells == 8
 
 
 def test_space_group_follows_the_atoms(nacl_cif):

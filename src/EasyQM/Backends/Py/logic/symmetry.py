@@ -40,6 +40,9 @@ except AttributeError:
 class SpaceGroup:
     symbol: str  # short Hermann-Mauguin symbol, 'Fm-3m'
     number: int  # 1 to 230
+    # Primitive cells the cell holds: 4 for the conventional cell of rock salt, 8 for a
+    # 2 × 1 × 1 supercell of that cell; 1 for a primitive cell.
+    primitive_cells: int = 1
 
     @property
     def text(self) -> str:
@@ -77,4 +80,5 @@ def space_group(atoms: list[Atom], cell: Cell) -> Optional[SpaceGroup]:
         return None
     if dataset is None:  # spglib before 2.7
         return None
-    return SpaceGroup(dataset.international, dataset.number)
+    primitive_atoms = len(set(dataset.mapping_to_primitive))
+    return SpaceGroup(dataset.international, dataset.number, len(atoms) // primitive_atoms)

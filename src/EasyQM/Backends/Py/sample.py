@@ -108,7 +108,7 @@ class Sample(QObject):
 
     @Property(str, notify=sampleChanged)
     def summary(self) -> str:
-        group = self._current_space_group()
+        group = self.current_space_group()
         return self._logic.summary_with(group.symbol if group else '')
 
     @Property(int, notify=sampleChanged)
@@ -131,7 +131,7 @@ class Sample(QObject):
         values = dict(zip(('a', 'b', 'c', 'alpha', 'beta', 'gamma'), (*cell.lengths, *cell.angles)))
         values['volume'] = cell.volume
         values = {key: round(value, _COORDINATE_DECIMALS) for key, value in values.items()}
-        group = self._current_space_group()
+        group = self.current_space_group()
         values['spaceGroup'] = group.symbol if group else ''
         values['spaceGroupNumber'] = group.number if group else 0
         values['fileSpaceGroup'] = cell.space_group
@@ -155,7 +155,7 @@ class Sample(QObject):
     def spaceGroupWarning(self) -> str:
         """Why the space group the file gives is not that of the atoms; '' when they agree, for
         a molecule, and once the structure was edited (the file's group is then dropped)."""
-        return self._logic.space_group_warning(self._current_space_group())
+        return self._logic.space_group_warning(self.current_space_group())
 
     @Property(float, constant=True)
     def spaceGroupTolerance(self) -> float:
@@ -684,7 +684,9 @@ class Sample(QObject):
             self.viewChanged.emit()
             self.zmatrixChanged.emit()
 
-    def _current_space_group(self):
+    def current_space_group(self):
+        """The space group of a crystal's atoms (`logic.symmetry.SpaceGroup`), found once per
+        structure; None for a molecule, or when none is found."""
         if self._space_group is _UNKNOWN:
             self._space_group = self._logic.space_group()
         return self._space_group

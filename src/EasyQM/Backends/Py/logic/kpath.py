@@ -7,7 +7,8 @@ cell: the job runs on them, so the bands belong to them. The paths and point nam
 of Setyawan and Curtarolo (Comput. Mater. Sci. 49, 299 (2010)), written in the fractional
 coordinates of the cell's reciprocal vectors. A conventional cell of a centred lattice (the
 8-atom cubic cell of silicon) is therefore treated as simple cubic, and shows the bands of
-the primitive cell folded into its smaller zone; `folded_reason` says when that happens.
+the primitive cell folded into its smaller zone, as a supercell does; `folded_reason` says
+when that happens, from the primitive cells spglib finds in the cell.
 
 Lattices recognised: simple, face-centred (primitive, 60°) and body-centred (primitive,
 109.47°) cubic; tetragonal, orthorhombic and hexagonal with any axis unique; rhombohedral.
@@ -83,13 +84,15 @@ def band_path(cell) -> KPath:
     return _standard('General (no symmetry recognised)', _GENERAL)
 
 
-def folded_reason(cell, path: KPath) -> str:
-    """Why the bands of this cell are folded, or '': a conventional cell of a centred lattice."""
-    centring = cell.space_group[:1]
-    if centring not in ('F', 'I', 'A', 'B', 'C', 'R') or 'primitive' in path.lattice or 'Rhombohedral' in path.lattice:
+def folded_reason(space_group) -> str:
+    """Why the bands of a cell are folded, or '': the cell holds more than one primitive cell
+    (a conventional cell of a centred lattice, or a supercell). `space_group` is the atoms'
+    `logic.symmetry.SpaceGroup`, or None when none was found."""
+    if space_group is None or space_group.primitive_cells <= 1:
         return ''
-    return (f'The cell is the conventional cell of a centred lattice ({cell.space_group}), so the bands of its '
-            'primitive cell appear folded. A primitive cell gives the textbook band structure.')
+    return (f'The cell holds {space_group.primitive_cells} primitive cells ({space_group.text}), so the bands '
+            'of the primitive cell appear folded into its smaller zone. A primitive cell gives the textbook '
+            'band structure.')
 
 
 def path_kpoints(cell, path: KPath, points: int) -> list[tuple[Frac, int, str]]:

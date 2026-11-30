@@ -189,6 +189,8 @@ def _band_structure(output: str) -> Optional[BandStructure]:
     axes = {int(match.group(1)) - 1: tuple(float(value) for value in match.groups()[1:]) for match in _AXIS.finditer(output)}
     if not channels or not channels[0] or alat is None or len(axes) != 3:
         return None
+    if len({len(channel) for channel in channels}) > 1:
+        return None  # spin down cut short: the run was stopped while printing
     scale = float(alat.group(1)) * ANGSTROM_PER_BOHR  # Å
     axes = [axes[i] for i in range(3)]
     path = band_path(Cell(tuple(tuple(value * scale for value in axis) for axis in axes)))

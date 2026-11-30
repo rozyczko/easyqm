@@ -12,6 +12,7 @@ from Backends.Py.logic.kpath import cartesian
 from Backends.Py.logic.kpath import folded_reason
 from Backends.Py.logic.kpath import path_kpoints
 from Backends.Py.logic.sample import Cell
+from Backends.Py.logic.symmetry import SpaceGroup
 
 
 def _length(cell, point) -> float:
@@ -99,11 +100,9 @@ def test_path_kpoints_spread_by_length_with_jumps_between_branches():
     assert counts[0] == counts[1] and counts[3] == pytest.approx(math.sqrt(3) * counts[0], abs=1)
 
 
-def test_a_conventional_cell_of_a_centred_lattice_folds_its_bands():
-    conventional = Cell.from_parameters(5.43, 5.43, 5.43, 90, 90, 90, 'Fd-3m')
-    assert 'conventional cell of a centred lattice (Fd-3m)' in folded_reason(conventional, band_path(conventional))
-    primitive = Cell(((0, 2.7, 2.7), (2.7, 0, 2.7), (2.7, 2.7, 0)), 'Fd-3m')
-    assert folded_reason(primitive, band_path(primitive)) == ''
-    unknown = Cell.from_parameters(5.43, 5.43, 5.43, 90, 90, 90)  # edited: no space group
-    assert folded_reason(unknown, band_path(unknown)) == ''
-    assert folded_reason(Cell.from_parameters(3, 3, 5, 90, 90, 120, 'P63/mmc'), band_path(unknown)) == ''
+def test_a_cell_of_several_primitive_cells_folds_its_bands():
+    conventional = SpaceGroup('Fd-3m', 227, primitive_cells=4)  # the 8-atom cubic cell of silicon
+    assert 'holds 4 primitive cells (Fd-3m (227))' in folded_reason(conventional)
+    assert 'holds 8 primitive cells' in folded_reason(SpaceGroup('Fm-3m', 225, primitive_cells=8))  # a supercell
+    assert folded_reason(SpaceGroup('Fd-3m', 227)) == ''  # the primitive cell
+    assert folded_reason(None) == ''  # no space group found

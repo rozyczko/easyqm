@@ -188,3 +188,30 @@ def test_answers_are_read_aloud_only_when_turned_on(settings, qcore_application)
     assert speaker.stops == 1 and not voice.speaking
     voice.stopSpeaking()  # nothing to stop
     assert speaker.stops == 1
+
+
+def test_an_answer_is_not_read_aloud_while_the_microphone_records(settings, qcore_application):
+    # The microphone would hear the answer and turn it into the next question.
+    speaker = FakeSpeaker()
+    voice = Voice(settings, recogniser=FakeRecogniser(), speaker=speaker)
+    settings.setReadAloud(True)
+    voice._listening = True  # as startListening leaves it; no test opens a microphone
+    voice.speak('The gap is 1.1 eV.')
+    assert speaker.said == [] and not voice.speaking
+
+    voice.cancel()
+    voice.speak('The gap is 1.1 eV.')
+    assert speaker.said == ['The gap is 1.1 electronvolts.']
+
+
+def test_a_hold_whose_release_was_missed_is_dropped(settings, qcore_application):
+    voice = Voice(settings, recogniser=FakeRecogniser('never'))
+    texts = emissions(voice.transcribed)
+    voice._listening = True  # as startListening leaves it, with the limit running
+    voice._limit.setInterval(10)
+    voice._limit.start()
+
+    _wait(lambda: not voice.listening, qcore_application)
+
+    assert f'after {voice_module.MAX_SECONDS} s and dropped' in voice.message
+    assert texts == [] and not voice.transcribing

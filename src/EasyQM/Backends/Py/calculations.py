@@ -44,6 +44,7 @@ class Calculations(QObject):
         super().__init__(parent)
         self._logic = logic if logic is not None else CalculationsLogic()
         self._cell = None
+        self._space_group = None
 
     @property
     def logic(self) -> CalculationsLogic:
@@ -78,10 +79,11 @@ class Calculations(QObject):
             self.workflowChanged.emit()
             self.externalSelectionChanged.emit()
 
-    def set_cell(self, cell) -> None:
-        """The sample's `logic.sample.Cell`, or None for a molecule (for PyBackend)."""
-        if cell != self._cell:
-            self._cell = cell
+    def set_cell(self, cell, space_group=None) -> None:
+        """The sample's `logic.sample.Cell`, or None for a molecule, and the space group of its
+        atoms (`logic.symmetry.SpaceGroup`, None when none is found), for PyBackend."""
+        if (cell, space_group) != (self._cell, self._space_group):
+            self._cell, self._space_group = cell, space_group
             self.cellChanged.emit()
 
     # Table and workflow
@@ -322,7 +324,7 @@ class Calculations(QObject):
     @Property(str, notify=cellChanged)
     def bandsFoldedReason(self) -> str:
         """Why this cell's bands come folded, or ''."""
-        return folded_reason(self._cell, band_path(self._cell)) if self._cell is not None else ''
+        return folded_reason(self._space_group) if self._cell is not None else ''
 
     @Property(int, notify=bandStructureChanged)
     def bandsPoints(self) -> int:

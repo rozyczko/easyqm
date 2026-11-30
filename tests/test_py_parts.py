@@ -661,11 +661,11 @@ def test_band_structure_and_dos_options_and_path(qcore_application, nacl_cif):
 
     crystal = Sample()
     crystal.loadStructure(str(nacl_cif))
-    calculations.set_cell(crystal.logic.cell)
-    calculations.set_cell(crystal.logic.cell)
+    calculations.set_cell(crystal.logic.cell, crystal.current_space_group())
+    calculations.set_cell(crystal.logic.cell, crystal.current_space_group())
     assert len(cells) == 1
     assert calculations.bandsLattice == 'Simple cubic' and calculations.bandsPath == 'Γ–X–M–Γ–R–X | M–R'
-    assert 'Fm-3m' in calculations.bandsFoldedReason  # the conventional cell of rock salt
+    assert 'holds 4 primitive cells (Fm-3m (225))' in calculations.bandsFoldedReason  # rock salt's cubic cell
 
     calculations.reset()
     assert calculations.bandsPoints == 100 and calculations.dosGridFactor == 2
@@ -1049,6 +1049,17 @@ def test_results_band_structure_relative_to_the_valence_band_maximum(qcore_appli
     high = DensityOfStates([[[0.0, 1.0, 15.0]]], [2.0], filled=[2])
     results.set_results(ResultsLogic(homo=1.0, lumo=2.0, crystal=True, density_of_states=high))
     assert results.energyWindow == {'min': pytest.approx(-1.5), 'max': pytest.approx(14.0)}
+
+
+def test_results_of_a_band_structure_cut_short_in_spin_down(qcore_application):
+    # A stopped run: spin down printed for two of the four k-points. No gap along the path, no crash.
+    results = Results()
+    levels = [[[-1.0, 0.0, 2.0]] * 4, [[-1.0, 0.0, 2.0]] * 2]
+    bands = _bands(levels, filled=(2, 2))
+    assert bands.edges() is None
+    results.set_results(ResultsLogic(homo=0.0, lumo=2.0, crystal=True, band_structure=bands))
+    assert results.bandGapText == ''
+    assert 'direct' not in results.tiles[0]['detail']
 
 
 def test_results_direct_gap_metal_and_broadening(qcore_application):

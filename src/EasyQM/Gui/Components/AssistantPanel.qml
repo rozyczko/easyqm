@@ -110,6 +110,18 @@ Rectangle {
         onTriggered: panel.send(input.text)
     }
 
+    // A hold that ends without its release (the window loses focus while Ctrl+Space or the
+    // microphone button is held) drops the recording: nothing is recorded outside the hold,
+    // and nothing is sent that the user did not finish.
+    Connections {
+        target: panel.Window.window
+        function onActiveChanged() {
+            if (!panel.Window.window.active) {
+                Globals.BackendWrapper.assistantVoiceCancel()
+            }
+        }
+    }
+
     /////////
     // Header
     /////////
@@ -466,6 +478,12 @@ Rectangle {
                         event.accepted = true
                     }
                 }
+                // Focus moved on during a Ctrl+Space hold: the release will not come here.
+                onActiveFocusChanged: {
+                    if (!activeFocus && !micButton.pressed && Globals.BackendWrapper.assistantVoiceListening) {
+                        Globals.BackendWrapper.assistantVoiceCancel()
+                    }
+                }
                 Keys.onEscapePressed: {
                     voiceSendTimer.stop()
                     Globals.BackendWrapper.assistantVoiceCancel()
@@ -493,6 +511,8 @@ Rectangle {
 
             // Push-to-talk: speech is recognised on this computer when the button is released.
             EaElements.ToolButton {
+                id: micButton
+
                 visible: Globals.BackendWrapper.assistantVoiceInputEnabled
                 enabled: !panel.approvalPending && !Globals.BackendWrapper.assistantVoiceTranscribing
                 fontIcon: 'microphone'
@@ -504,6 +524,12 @@ Rectangle {
                 }
                 onReleased: Globals.BackendWrapper.assistantVoiceStopListening()
                 onCanceled: Globals.BackendWrapper.assistantVoiceStopListening()
+                // Disabled during a hold (an approval card came): its release will not come.
+                onEnabledChanged: {
+                    if (!enabled && Globals.BackendWrapper.assistantVoiceListening) {
+                        Globals.BackendWrapper.assistantVoiceCancel()
+                    }
+                }
             }
 
             // Send, or stop the answer being written; a running engine job is not stopped.
