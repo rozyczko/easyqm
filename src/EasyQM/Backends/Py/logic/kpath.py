@@ -27,6 +27,7 @@ Frac = tuple[float, float, float]
 _LENGTH_TOLERANCE = 1e-3  # relative
 _ANGLE_TOLERANCE = 0.05  # degrees
 _BCC_ANGLE = math.degrees(math.acos(-1 / 3))  # 109.47°, between the primitive vectors
+_KINK = 0.9998  # cosine between two steps of the path below which it turns at an unnamed point
 GAMMA = 'Γ'
 
 
@@ -110,6 +111,46 @@ def path_kpoints(cell, path: KPath, points: int) -> list[tuple[Frac, int, str]]:
             vertices.append((path.points[name], next(counts), name))
         vertices.append((path.points[branch[-1]], 1, branch[-1]))  # a jump, or the end
     return vertices
+
+
+def path_points(cell, path: KPath, points: int) -> list[tuple[Frac, str]]:
+    """Every k-point of the path, as an engine without ``crystal_b`` takes them (CASTEP's
+    ``spectral_kpoint_list``): the points `path_kpoints` spreads, each with its name, '' between
+    the named ones. The last point of a branch and the first of the next are both named, which
+    marks the jump."""
+    vertices = path_kpoints(cell, path, points)
+    result = []
+    for (start, count, name), (end, _, _) in zip(vertices, vertices[1:]):
+        if count == 1:  # the end of a branch: the next vertex starts another
+            result.append((tuple(start), name))
+            continue
+        result += [(tuple(a + (b - a) * j / count for a, b in zip(start, end)), name if j == 0 else '')
+                   for j in range(count)]
+    start, _, name = vertices[-1]
+    return result + [(tuple(start), name)]
+
+
+def path_axis(kpoints: list[Frac], path: KPath, reciprocal) -> tuple[list[float], list[tuple[float, str]], list[int]]:
+    """Where k-points computed along `path` go on the band-structure axis: (distance in Å⁻¹
+    of each, ticks as (distance, name), the first k-point of each branch). Two named points in
+    a row are a jump between branches, shown as one tick 'X|U'; the path turning at an unnamed
+    point gets an unnamed tick."""
+    names = [path.label(k) for k in kpoints]
+    points = [cartesian(reciprocal, k) for k in kpoints]
+    distances, ticks, starts = [0.0], [], [0]
+    if names and names[0]:
+        ticks.append((0.0, names[0]))
+    for i in range(1, len(kpoints)):
+        step = [a - b for a, b in zip(points[i], points[i - 1])]
+        if names[i] and names[i - 1]:
+            distances.append(distances[-1])
+            starts.append(i)
+            ticks[-1] = (distances[-1], f'{ticks[-1][1]}|{names[i]}')
+            continue
+        distances.append(distances[-1] + norm(step))
+        if names[i] or (i + 1 < len(kpoints) and _turns(step, points[i + 1], points[i])):
+            ticks.append((distances[-1], names[i]))
+    return distances, ticks, starts
 
 
 def cartesian(reciprocal, k: Frac) -> tuple[float, float, float]:
@@ -202,6 +243,13 @@ def _apart(a: Frac, b: Frac) -> float:
 
 def _distance(reciprocal, a: Frac, b: Frac) -> float:
     return norm(tuple(x - y for x, y in zip(cartesian(reciprocal, a), cartesian(reciprocal, b))))
+
+
+def _turns(step, following, current) -> bool:
+    """Whether the path changes direction at `current`, between `step` and the next one."""
+    after = [a - b for a, b in zip(following, current)]
+    lengths = norm(step) * norm(after)
+    return lengths > 0 and sum(a * b for a, b in zip(step, after)) / lengths < _KINK
 
 
 # Setyawan–Curtarolo tables: points, then the path

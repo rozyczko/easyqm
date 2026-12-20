@@ -69,11 +69,7 @@ def space_group(atoms: list[Atom], cell: Cell) -> Optional[SpaceGroup]:
     than the tolerance, for one)."""
     if not atoms:
         return None
-    structure = (
-        [list(vector) for vector in cell.vectors],
-        [list(cell.fractional(atom.x, atom.y, atom.z)) for atom in atoms],
-        [atomic_number(atom.element) for atom in atoms],
-    )
+    structure = _structure(atoms, cell)
     try:
         dataset = spglib.get_symmetry_dataset(structure, symprec=SPACE_GROUP_TOLERANCE)
     except spglib.error.SpglibError:
@@ -82,3 +78,11 @@ def space_group(atoms: list[Atom], cell: Cell) -> Optional[SpaceGroup]:
         return None
     primitive_atoms = len(set(dataset.mapping_to_primitive))
     return SpaceGroup(dataset.international, dataset.number, len(atoms) // primitive_atoms)
+
+
+def _structure(atoms: list[Atom], cell: Cell) -> tuple:
+    return (
+        [list(vector) for vector in cell.vectors],
+        [list(cell.fractional(atom.x, atom.y, atom.z)) for atom in atoms],
+        [atomic_number(atom.element) for atom in atoms],
+    )
