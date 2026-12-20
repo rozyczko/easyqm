@@ -177,6 +177,8 @@ def _band_structure(output: str, ground_state: str = '') -> Optional[BandStructu
         return None
     _, axes = printed
     path = band_path(_cell(_printed_cell(ground_state) or printed))
+    if len({len(channel) for channel in channels}) > 1:
+        return None  # spin down cut short: the run was stopped while printing
     kpoints = [k for k, _ in channels[0]]
     # Cartesian in 2π/alat to fractional in the reciprocal vectors: k·a_i, with a_i in alat.
     fractional = [tuple(sum(k[j] * axis[j] for j in range(3)) for axis in axes) for k in kpoints]

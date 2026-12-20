@@ -44,7 +44,7 @@ class Calculations(QObject):
         super().__init__(parent)
         self._logic = logic if logic is not None else CalculationsLogic()
         self._cell = None
-        self._symmetry = (0, '')  # primitive cells in the cell and the atoms' space group, from spglib
+        self._space_group = None
 
     @property
     def logic(self) -> CalculationsLogic:
@@ -79,12 +79,11 @@ class Calculations(QObject):
             self.workflowChanged.emit()
             self.externalSelectionChanged.emit()
 
-    def set_cell(self, cell, primitive_cells: int = 0, group: str = '') -> None:
-        """The sample's `logic.sample.Cell`, or None for a molecule, with how many primitive
-        cells its atoms fill it with and their space group (0 and '' when not known), for the
-        folded-bands warning (for PyBackend)."""
-        if (cell, (primitive_cells, group)) != (self._cell, self._symmetry):
-            self._cell, self._symmetry = cell, (primitive_cells, group)
+    def set_cell(self, cell, space_group=None) -> None:
+        """The sample's `logic.sample.Cell`, or None for a molecule, and the space group of its
+        atoms (`logic.symmetry.SpaceGroup`, None when none is found), for PyBackend."""
+        if (cell, space_group) != (self._cell, self._space_group):
+            self._cell, self._space_group = cell, space_group
             self.cellChanged.emit()
 
     # Table and workflow
@@ -325,7 +324,7 @@ class Calculations(QObject):
     @Property(str, notify=cellChanged)
     def bandsFoldedReason(self) -> str:
         """Why this cell's bands come folded, or ''."""
-        return folded_reason(self._cell, band_path(self._cell), *self._symmetry) if self._cell is not None else ''
+        return folded_reason(self._space_group) if self._cell is not None else ''
 
     @Property(int, notify=bandStructureChanged)
     def bandsPoints(self) -> int:

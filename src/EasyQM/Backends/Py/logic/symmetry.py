@@ -40,6 +40,9 @@ except AttributeError:
 class SpaceGroup:
     symbol: str  # short Hermann-Mauguin symbol, 'Fm-3m'
     number: int  # 1 to 230
+    # Primitive cells the cell holds: 4 for the conventional cell of rock salt, 8 for a
+    # 2 × 1 × 1 supercell of that cell; 1 for a primitive cell.
+    primitive_cells: int = 1
 
     @property
     def text(self) -> str:
@@ -73,22 +76,8 @@ def space_group(atoms: list[Atom], cell: Cell) -> Optional[SpaceGroup]:
         return None
     if dataset is None:  # spglib before 2.7
         return None
-    return SpaceGroup(dataset.international, dataset.number)
-
-
-def primitive_count(atoms: list[Atom], cell: Cell) -> int:
-    """How many primitive cells of the atoms this cell holds: 1 for a primitive cell, 4 for
-    the conventional cell of an fcc lattice, 8 for a 2 × 2 × 2 supercell of a primitive cell;
-    0 when spglib finds no primitive cell."""
-    if not atoms:
-        return 0
-    try:
-        primitive = spglib.find_primitive(_structure(atoms, cell), symprec=SPACE_GROUP_TOLERANCE)
-    except spglib.error.SpglibError:
-        return 0
-    if primitive is None or not len(primitive[2]):
-        return 0
-    return round(len(atoms) / len(primitive[2]))
+    primitive_atoms = len(set(dataset.mapping_to_primitive))
+    return SpaceGroup(dataset.international, dataset.number, len(atoms) // primitive_atoms)
 
 
 def _structure(atoms: list[Atom], cell: Cell) -> tuple:

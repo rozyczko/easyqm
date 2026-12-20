@@ -7,7 +7,8 @@ cell: the job runs on them, so the bands belong to them. The paths and point nam
 of Setyawan and Curtarolo (Comput. Mater. Sci. 49, 299 (2010)), written in the fractional
 coordinates of the cell's reciprocal vectors. A conventional cell of a centred lattice (the
 8-atom cubic cell of silicon) is therefore treated as simple cubic, and shows the bands of
-the primitive cell folded into its smaller zone; `folded_reason` says when that happens.
+the primitive cell folded into its smaller zone, as a supercell does; `folded_reason` says
+when that happens, from the primitive cells spglib finds in the cell.
 
 Lattices recognised: simple, face-centred (primitive, 60°) and body-centred (primitive,
 109.47°) cubic; tetragonal, orthorhombic and hexagonal with any axis unique; rhombohedral.
@@ -84,31 +85,15 @@ def band_path(cell) -> KPath:
     return _standard('General (no symmetry recognised)', _GENERAL)
 
 
-def folded_reason(cell, path: KPath, primitive_cells: int = 0, group: str = '') -> str:
-    """Why the bands of this cell are folded, or '': a conventional cell of a centred lattice,
-    or a supercell. `primitive_cells` is how many primitive cells the atoms fill it with and
-    `group` their space group, both from spglib; without them (0, '') the file's space group
-    alone decides, which misses a supercell or an edited cell."""
-    group = group or cell.space_group
-    centring = group[:1]
-    conventional = (centring in _CENTRED_CELLS and 'primitive' not in path.lattice
-                    and 'Rhombohedral' not in path.lattice)
-    if primitive_cells == 0:
-        return _conventional_reason(group) if conventional else ''
-    if primitive_cells == 1:
+def folded_reason(space_group) -> str:
+    """Why the bands of a cell are folded, or '': the cell holds more than one primitive cell
+    (a conventional cell of a centred lattice, or a supercell). `space_group` is the atoms'
+    `logic.symmetry.SpaceGroup`, or None when none was found."""
+    if space_group is None or space_group.primitive_cells <= 1:
         return ''
-    if conventional and primitive_cells == _CENTRED_CELLS[centring]:
-        return _conventional_reason(group)
-    return (f'The cell holds {primitive_cells} primitive cells, as a supercell does, so the bands of the '
-            'primitive cell appear folded into its smaller zone. A primitive cell gives the textbook band structure.')
-
-
-_CENTRED_CELLS = {'F': 4, 'I': 2, 'A': 2, 'B': 2, 'C': 2, 'R': 3}  # primitive cells in the conventional one
-
-
-def _conventional_reason(group: str) -> str:
-    return (f'The cell is the conventional cell of a centred lattice ({group}), so the bands of its '
-            'primitive cell appear folded. A primitive cell gives the textbook band structure.')
+    return (f'The cell holds {space_group.primitive_cells} primitive cells ({space_group.text}), so the bands '
+            'of the primitive cell appear folded into its smaller zone. A primitive cell gives the textbook '
+            'band structure.')
 
 
 def path_kpoints(cell, path: KPath, points: int) -> list[tuple[Frac, int, str]]:

@@ -316,6 +316,8 @@ class Results(QObject):
             return ''
         edges = bands.edges()
         if edges is None:
+            if len({len(channel) for channel in bands.levels}) > 1:
+                return ''  # spin down cut short: the run was stopped while printing
             if bands.without_empty_bands:
                 return 'No gap along the path: only the filled bands were computed (raise Empty bands).'
             # A partly filled band, or filled and empty bands that overlap (an even electron count).

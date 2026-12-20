@@ -172,11 +172,7 @@ class PyBackend(QObject):
         sample = self._sample.logic
         self._method.set_sample(sample.cell, sorted({atom.element for atom in sample.atoms}))
         self._calculations.set_periodic(self._sample.periodic)
-        if sample.periodic:  # spglib takes milliseconds, even for the largest supercells
-            group = sample.space_group()
-            self._calculations.set_cell(sample.cell, sample.primitive_count(), group.symbol if group else '')
-        else:
-            self._calculations.set_cell(None)
+        self._calculations.set_cell(self._sample.logic.cell, self._sample.current_space_group())
 
     def _relay_calculations(self) -> None:
         self._project.setCalculations(self._calculations.selectedNames)

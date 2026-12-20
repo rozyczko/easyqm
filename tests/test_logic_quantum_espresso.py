@@ -545,6 +545,16 @@ def test_the_path_is_named_from_the_cell_the_bands_input_was_written_for():
     assert [name for _, name in bands.ticks] == ['Γ', 'X', 'M', 'Γ', 'R', 'X|M', 'R']
 
 
+def test_a_band_structure_cut_short_in_spin_down_is_left_out():
+    kpoints = _si_path()
+    up = [_model_levels(k) for k in kpoints]
+    down = [[level + 0.1 for level in levels] for levels in up[:-3]]  # stopped while printing
+    band_run = pw_run(kpoints, [up, down], electrons='32.00 (up:  16.00, down:  16.00)')
+    results = QuantumEspressoAdapter().parse(SI_SPIN_SCF.read_text(encoding='utf-8') + band_run)
+    assert results.band_structure is None
+    assert results.final_energy is not None  # the ground state is kept
+
+
 def test_a_partly_filled_band_along_the_path_is_a_metal():
     kpoints = _si_path()
     band_run = pw_run(kpoints, [[_model_levels(k) for k in kpoints]], electrons='31.00')
